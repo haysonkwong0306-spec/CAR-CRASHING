@@ -1,0 +1,1370 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>HK WINTER CRASH & WANTED 3D - 冬日狂野炒車王</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #060913;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      color: #f8fafc;
+      touch-action: none;
+    }
+    #game-canvas { display: block; width: 100%; height: 100%; }
+
+    /* HUD */
+    #hud {
+      position: fixed; inset: 0; pointer-events: none;
+      display: flex; flex-direction: column; justify-content: space-between;
+      padding: 12px 16px; z-index: 10;
+    }
+    .top-row {
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap;
+    }
+    .card {
+      background: rgba(9, 14, 28, 0.82);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      box-shadow: 0 4px 20px rgba(0,0,0,0.45);
+      border-radius: 12px; padding: 10px 14px;
+      backdrop-filter: blur(8px);
+      pointer-events: auto;
+    }
+    .cash-val { font-size: 26px; font-weight: 900; color: #34d399; font-variant-numeric: tabular-nums; }
+    .car-name { font-size: 13px; color: #38bdf8; font-weight: 700; margin-top: 2px; }
+    .stars { font-size: 22px; letter-spacing: 3px; color: #334155; text-shadow: 0 0 8px rgba(0,0,0,0.8); }
+    .stars span.active { color: #facc15; text-shadow: 0 0 12px #f59e0b; }
+    .wanted-desc { font-size: 11px; color: #fca5a5; font-weight: 700; margin-top: 2px; }
+
+    .bounty-box { max-width: 280px; border-color: rgba(250, 204, 21, 0.45); }
+    .bounty-title { font-size: 11px; color: #facc15; font-weight: 800; letter-spacing: 1px; }
+    .bounty-text { font-size: 13px; color: #e2e8f0; margin-top: 3px; line-height: 1.3; }
+
+    .speed-box { text-align: right; min-width: 130px; }
+    .speed-num { font-size: 28px; font-weight: 900; font-variant-numeric: tabular-nums; }
+    .bar-wrap { width: 100%; height: 6px; background: #1e293b; border-radius: 99px; overflow: hidden; margin-top: 5px; }
+    .bar-fill { height: 100%; width: 100%; transition: width 0.1s; }
+
+    .quick-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+    .btn-ui {
+      pointer-events: auto; cursor: pointer;
+      background: linear-gradient(135deg, #0284c7, #1d4ed8);
+      border: 1px solid rgba(255,255,255,0.25);
+      color: #fff; font-weight: 800; font-size: 13px;
+      padding: 8px 13px; border-radius: 10px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+      transition: transform 0.1s, filter 0.15s;
+    }
+    .btn-ui:active { transform: scale(0.95); }
+    .btn-gold { background: linear-gradient(135deg, #d97706, #b45309); }
+    .btn-red { background: linear-gradient(135deg, #dc2626, #991b1b); }
+    .btn-purple { background: linear-gradient(135deg, #7c3aed, #4c1d95); }
+
+    #center-banner {
+      position: fixed; top: 38%; left: 50%; transform: translate(-50%, -50%) scale(0.85);
+      text-align: center; opacity: 0; pointer-events: none; z-index: 20;
+      transition: all 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      width: 90%; max-width: 560px;
+    }
+    #center-banner.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    #banner-title {
+      font-size: clamp(32px, 6vw, 56px); font-weight: 900; color: #ff2a6d;
+      text-shadow: 0 0 24px rgba(255,42,109,0.9), 3px 3px 0 #00f0ff;
+      letter-spacing: 2px;
+    }
+    #banner-breakdown {
+      margin-top: 10px; background: rgba(7, 11, 24, 0.9);
+      border: 1px solid #38bdf8; border-radius: 14px; padding: 12px 18px;
+      font-size: 15px; line-height: 1.6; color: #f1f5f9;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.7);
+    }
+
+    #shop-prompt {
+      position: fixed; bottom: 135px; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.92); border: 2px solid #facc15;
+      padding: 10px 20px; border-radius: 99px; font-weight: 800; font-size: 14px;
+      color: #fef08a; display: none; pointer-events: auto; cursor: pointer; z-index: 15;
+      box-shadow: 0 0 20px rgba(250, 204, 21, 0.4);
+    }
+
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(3, 6, 16, 0.85);
+      backdrop-filter: blur(8px); z-index: 50;
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal-box {
+      background: #0f172a; border: 1px solid #38bdf8; border-radius: 16px;
+      width: 100%; max-width: 760px; max-height: 85vh; overflow-y: auto;
+      padding: 20px; box-shadow: 0 20px 50px rgba(0,0,0,0.8);
+    }
+    .modal-header {
+      display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 1px solid #1e293b; padding-bottom: 12px; margin-bottom: 14px;
+    }
+    .grid-list {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px;
+    }
+    .item-card {
+      background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 12px;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 8px;
+    }
+    .item-card.owned { border-color: #38bdf8; }
+    .item-card.selected { border-color: #34d399; background: #0f2922; }
+    .tag { display: inline-block; font-size: 11px; padding: 2px 7px; border-radius: 6px; background: #0284c7; font-weight: 700; }
+
+    #touch-controls {
+      position: fixed; inset: 0; pointer-events: none; z-index: 12;
+      display: flex; justify-content: space-between; align-items: flex-end;
+      padding: 16px;
+    }
+    .touch-group { display: flex; gap: 10px; pointer-events: auto; align-items: flex-end; }
+    .t-btn {
+      width: 62px; height: 62px; border-radius: 16px;
+      background: rgba(15, 23, 42, 0.65); border: 2px solid rgba(56, 189, 248, 0.45);
+      color: #fff; font-weight: 900; font-size: 15px;
+      display: flex; align-items: center; justify-content: center; text-align: center;
+      backdrop-filter: blur(4px);
+    }
+    .t-btn:active, .t-btn.pressed { background: rgba(56, 189, 248, 0.55); transform: scale(0.94); }
+    .t-btn.big { width: 72px; height: 72px; font-size: 16px; }
+    .t-btn.boom { border-color: #f43f5e; background: rgba(159, 18, 57, 0.65); }
+    .t-btn.nitro { border-color: #f59e0b; background: rgba(180, 83, 9, 0.65); }
+
+    .desktop-hint {
+      position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%);
+      font-size: 12px; color: #94a3b8; background: rgba(9,14,28,0.7);
+      padding: 4px 12px; border-radius: 99px; pointer-events: none;
+    }
+    @media (max-width: 820px) {
+      .desktop-hint { display: none; }
+      .cash-val { font-size: 20px; }
+      .speed-num { font-size: 22px; }
+    }
+  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <div id="hud">
+    <div class="top-row">
+      <div class="card">
+        <div style="font-size:11px;color:#94a3b8;font-weight:700;">現金 CASH</div>
+        <div class="cash-val" id="ui-cash">$500</div>
+        <div class="car-name" id="ui-car">街坊私家車 Sedan (1x 賠款)</div>
+      </div>
+
+      <div class="card bounty-box">
+        <div class="bounty-title">🎯 懸賞任務 BOUNTY (+$2,500)</div>
+        <div class="bounty-text" id="ui-bounty">以超過 160 KM/H 炒車或撞爆警車！</div>
+      </div>
+
+      <div class="card" style="text-align:center;">
+        <div class="stars" id="ui-stars">
+          <span>★</span><span>★</span><span>★</span><span>★</span><span>★</span>
+        </div>
+        <div class="wanted-desc" id="ui-wanted-desc">安全狀態 - 準備搞事</div>
+      </div>
+
+      <div class="card speed-box">
+        <div class="speed-num"><span id="ui-speed">0</span> <span style="font-size:12px;color:#94a3b8;">KM/H</span></div>
+        <div style="font-size:11px;color:#38bdf8;margin-top:2px;">氮氣 NITRO / 體力 HP</div>
+        <div class="bar-wrap"><div class="bar-fill" id="ui-nitro" style="background:#f59e0b;"></div></div>
+        <div class="bar-wrap"><div class="bar-fill" id="ui-hp" style="background:#34d399;"></div></div>
+      </div>
+    </div>
+
+    <div class="quick-actions">
+      <button class="btn-ui btn-gold" onclick="openModal('garage-modal')">🏎️ 10款戰車車房</button>
+      <button class="btn-ui btn-purple" onclick="openModal('funshop-modal')">💣 整蠱軍火與商店</button>
+      <button class="btn-ui" onclick="toggleOnFoot()" id="btn-foot">🚶 落車 / 搶AI車 [F]</button>
+      <button class="btn-ui btn-red" onclick="triggerSelfDestruct()">💥 主動自爆賺錢 [Space]</button>
+      <button class="btn-ui" onclick="respawnPlayer()">🔄 重生 [R]</button>
+    </div>
+  </div>
+
+  <div id="shop-prompt" onclick="interactNearbyShop()">🏪 進入商店 [E]</div>
+
+  <div id="center-banner">
+    <div id="banner-title">WASTED! 炒車發達！</div>
+    <div id="banner-breakdown"></div>
+  </div>
+
+  <div id="touch-controls">
+    <div class="touch-group">
+      <div class="t-btn big" data-key="left">◀<br>左轉</div>
+      <div class="t-btn big" data-key="right">▶<br>右轉</div>
+      <div class="t-btn" data-key="foot" onclick="toggleOnFoot()">🚶<br>落/搶</div>
+    </div>
+    <div class="touch-group">
+      <div class="t-btn" data-key="gadget" onclick="useGadget()">🚀<br>道具</div>
+      <div class="t-btn boom" data-key="boom" onclick="triggerSelfDestruct()">💥<br>自爆</div>
+      <div class="t-btn nitro" data-key="nitro">🔥<br>氮氣</div>
+      <div class="t-btn" data-key="brake">🛑<br>煞/退</div>
+      <div class="t-btn big" data-key="gas" style="border-color:#34d399;">⚡<br>油門</div>
+    </div>
+  </div>
+
+  <div class="desktop-hint">
+    電腦鍵盤：WASD/方向鍵 駕駛/奔跑 ｜ Shift 氮氣 ｜ G 使用商店道具 ｜ F 落車/搶AI車 ｜ Space 自爆炒車 ｜ R 重生
+  </div>
+
+  <div class="modal-overlay" id="garage-modal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2>🏎️ 10 款擬真戰車車庫（車越貴，炒車賠款越高！）</h2>
+        <button class="btn-ui btn-red" onclick="closeModals()">關閉 ✕</button>
+      </div>
+      <div class="grid-list" id="garage-list"></div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="funshop-modal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2>💣 旺角黑市軍火、大排檔與洗底商店</h2>
+        <button class="btn-ui btn-red" onclick="closeModals()">關閉 ✕</button>
+      </div>
+      <div class="grid-list" id="funshop-list"></div>
+    </div>
+  </div>
+
+  <script>
+    const CARS = [
+      { id: 0, name: "街坊私家車 Sedan", price: 0, mult: 1.0, maxSpeed: 145, accel: 38, weight: 1.0, color: 0x3b82f6, bodyType: "sedan" },
+      { id: 1, name: "旺角紅 Van Minibus", price: 600, mult: 2.0, maxSpeed: 160, accel: 42, weight: 1.6, color: 0xdc2626, bodyType: "van" },
+      { id: 2, name: "市區的士 HK Taxi", price: 1500, mult: 3.2, maxSpeed: 178, accel: 48, weight: 1.1, color: 0xe11d48, bodyType: "taxi" },
+      { id: 3, name: "街頭改裝跑車 Tuner", price: 3500, mult: 5.0, maxSpeed: 205, accel: 58, weight: 1.2, color: 0x06b6d4, bodyType: "sport" },
+      { id: 4, name: "重型泥頭戰車 Dump Truck", price: 7000, mult: 8.0, maxSpeed: 170, accel: 44, weight: 3.2, color: 0xf59e0b, bodyType: "truck" },
+      { id: 5, name: "V8 美式肌肉車 Muscle", price: 13000, mult: 12.0, maxSpeed: 225, accel: 66, weight: 1.5, color: 0x7c3aed, bodyType: "muscle" },
+      { id: 6, name: "極速超跑 Apex Supercar", price: 25000, mult: 20.0, maxSpeed: 260, accel: 78, weight: 1.3, color: 0x10b981, bodyType: "super" },
+      { id: 7, name: "方程式賽車 Formula F1", price: 45000, mult: 32.0, maxSpeed: 290, accel: 92, weight: 1.0, color: 0xf43f5e, bodyType: "f1" },
+      { id: 8, name: "24K 黃金超跑 Gold Hypercar", price: 80000, mult: 55.0, maxSpeed: 315, accel: 98, weight: 1.4, color: 0xfacc15, bodyType: "super" },
+      { id: 9, name: "噴射火箭戰車 Rocket Jet", price: 150000, mult: 100.0, maxSpeed: 360, accel: 120, weight: 1.8, color: 0xffffff, bodyType: "rocket" }
+    ];
+
+    const FUN_ITEMS = [
+      { id: "rocket", name: "🚀 車頂連發火箭炮 (x3)", desc: "按 [G] 發射導彈，直接炸爆前方警車、坦克同油桶！", price: 800 },
+      { id: "emp", name: "⚡ EMP 電磁脈衝 (x2)", desc: "按 [G] 癱瘓周圍所有 AI 警車、坦克同戰機 8 秒！", price: 1200 },
+      { id: "jump", name: "🦘 超級液壓彈跳器 (x3)", desc: "按 [G] 成架車彈上 25 米高空，飛躍大廈或者砸落警車陣！", price: 600 },
+      { id: "nuke", name: "☢️ 雙倍炒車核彈包", desc: "下一次炒車或自爆嘅總賠款直接 ×2 倍！", price: 2000 },
+      { id: "tea", name: "🧋 旺角大排檔凍檸茶", desc: "即刻回滿 100% 體力同氮氣，並獲得短暫狂暴極速！", price: 300 },
+      { id: "bribe", name: "🎨 黑市噴漆洗底服務", desc: "即時消除所有通緝星級（★0），甩開 5 星戰機追殺！", price: 1500 }
+    ];
+
+    let saveData = JSON.parse(localStorage.getItem("hk_winter_crash_v1") || "null") || {
+      cash: 500, unlockedCars: [0], selectedCar: 0, gadget: null, gadgetCharges: 0, doubleCrashNext: false
+    };
+    function saveProgress() { localStorage.setItem("hk_winter_crash_v1", JSON.stringify(saveData)); }
+
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    let audioCtx = null;
+    function playSound(type) {
+      try {
+        if (!audioCtx) audioCtx = new AudioCtx();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        const now = audioCtx.currentTime;
+        if (type === "crash") {
+          osc.type = "sawtooth"; osc.frequency.setValueAtTime(140, now);
+          osc.frequency.exponentialRampToValueAtTime(28, now + 0.65);
+          gain.gain.setValueAtTime(0.45, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.65);
+          osc.start(now); osc.stop(now + 0.65);
+        } else if (type === "cash") {
+          osc.type = "triangle"; osc.frequency.setValueAtTime(587, now);
+          osc.frequency.setValueAtTime(880, now + 0.1);
+          gain.gain.setValueAtTime(0.25, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+          osc.start(now); osc.stop(now + 0.35);
+        } else if (type === "siren") {
+          osc.type = "sine"; osc.frequency.setValueAtTime(680, now);
+          osc.frequency.linearRampToValueAtTime(920, now + 0.25);
+          gain.gain.setValueAtTime(0.08, now); gain.gain.exponentialRampToValueAtTime(0.005, now + 0.3);
+          osc.start(now); osc.stop(now + 0.3);
+        }
+      } catch(e) {}
+    }
+
+    const canvas = document.getElementById("game-canvas");
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b132b);
+    scene.fog = new THREE.FogExp2(0x0b132b, 0.0022);
+
+    const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.5, 900);
+
+    const hemiLight = new THREE.HemisphereLight(0xa5f3fc, 0x1e293b, 0.85);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xe0f2fe, 1.15);
+    dirLight.position.set(140, 240, 120);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(2048, 2048);
+    dirLight.shadow.camera.near = 10;
+    dirLight.shadow.camera.far = 650;
+    const d = 220;
+    dirLight.shadow.camera.left = -d; dirLight.shadow.camera.right = d;
+    dirLight.shadow.camera.top = d; dirLight.shadow.camera.bottom = -d;
+    scene.add(dirLight);
+
+    const MAP_SIZE = 1600;
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(MAP_SIZE, MAP_SIZE),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.25 })
+    );
+    ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true;
+    scene.add(ground);
+
+    const snowMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.85 });
+    const roadMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4, metalness: 0.35 });
+    const lineMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+
+    for (let i = -600; i <= 600; i += 200) {
+      const rNS = new THREE.Mesh(new THREE.PlaneGeometry(28, MAP_SIZE), roadMat);
+      rNS.rotation.x = -Math.PI / 2; rNS.position.set(i, 0.05, 0); rNS.receiveShadow = true; scene.add(rNS);
+      const rEW = new THREE.Mesh(new THREE.PlaneGeometry(MAP_SIZE, 28), roadMat);
+      rEW.rotation.x = -Math.PI / 2; rEW.position.set(0, 0.06, i); rEW.receiveShadow = true; scene.add(rEW);
+      const lNS = new THREE.Mesh(new THREE.PlaneGeometry(0.6, MAP_SIZE), lineMat);
+      lNS.rotation.x = -Math.PI / 2; lNS.position.set(i, 0.08, 0); scene.add(lNS);
+      const lEW = new THREE.Mesh(new THREE.PlaneGeometry(MAP_SIZE, 0.6), lineMat);
+      lEW.rotation.x = -Math.PI / 2; lEW.position.set(0, 0.08, i); scene.add(lEW);
+    }
+
+    for (let x = -700; x <= 700; x += 200) {
+      for (let z = -700; z <= 700; z += 200) {
+        const snowBlock = new THREE.Mesh(new THREE.BoxGeometry(156, 0.4, 156), snowMat);
+        snowBlock.position.set(x, 0.2, z); snowBlock.receiveShadow = true;
+        scene.add(snowBlock);
+      }
+    }
+
+    function createRealisticHuman(shirtColor = 0xf97316, pantsColor = 0x0f172a) {
+      const person = new THREE.Group();
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.5 });
+      const hairMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.7 });
+      const shirtMat = new THREE.MeshStandardMaterial({ color: shirtColor, roughness: 0.6 });
+      const pantsMat = new THREE.MeshStandardMaterial({ color: pantsColor, roughness: 0.7 });
+      const shoeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
+
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.68, 0.28), shirtMat);
+      torso.position.y = 1.05; torso.castShadow = true;
+      person.add(torso);
+
+      const headGroup = new THREE.Group();
+      headGroup.position.y = 1.56;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 16), skinMat);
+      head.scale.set(0.92, 1.08, 0.96); head.castShadow = true;
+      headGroup.add(head);
+
+      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.205, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMat);
+      hair.position.y = 0.03; headGroup.add(hair);
+
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+      const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 8), eyeMat);
+      eyeL.position.set(-0.07, 0.02, 0.18);
+      const eyeR = eyeL.clone(); eyeR.position.x = 0.07;
+      headGroup.add(eyeL, eyeR);
+      person.add(headGroup);
+
+      const armGeo = new THREE.CylinderGeometry(0.075, 0.065, 0.58, 10);
+      const leftArm = new THREE.Mesh(armGeo, shirtMat);
+      leftArm.position.set(-0.34, 1.06, 0); leftArm.castShadow = true;
+      const rightArm = new THREE.Mesh(armGeo, shirtMat);
+      rightArm.position.set(0.34, 1.06, 0); rightArm.castShadow = true;
+      person.add(leftArm, rightArm);
+
+      const legGeo = new THREE.CylinderGeometry(0.095, 0.08, 0.68, 10);
+      const leftLeg = new THREE.Mesh(legGeo, pantsMat);
+      leftLeg.position.set(-0.14, 0.4, 0); leftLeg.castShadow = true;
+      const rightLeg = new THREE.Mesh(legGeo, pantsMat);
+      rightLeg.position.set(0.14, 0.4, 0); rightLeg.castShadow = true;
+
+      const shoeGeo = new THREE.BoxGeometry(0.16, 0.1, 0.28);
+      const leftShoe = new THREE.Mesh(shoeGeo, shoeMat); leftShoe.position.set(0, -0.34, 0.05);
+      const rightShoe = new THREE.Mesh(shoeGeo, shoeMat); rightShoe.position.set(0, -0.34, 0.05);
+      leftLeg.add(leftShoe); rightLeg.add(rightShoe);
+      person.add(leftLeg, rightLeg);
+
+      person.userData = { headGroup, leftArm, rightArm, leftLeg, rightLeg, torso };
+      return person;
+    }
+
+    function createRealisticCar(carSpec, isPolice = false) {
+      const car = new THREE.Group();
+      const paintColor = isPolice ? 0x111827 : carSpec.color;
+      const paintMat = new THREE.MeshStandardMaterial({ color: paintColor, metalness: 0.72, roughness: 0.22 });
+      const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.5, roughness: 0.25 });
+      const glassMat = new THREE.MeshStandardMaterial({
+        color: 0x1e293b, transparent: true, opacity: 0.48, roughness: 0.15, metalness: 0.75
+      });
+      const darkTrim = new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.6 });
+
+      const type = carSpec.bodyType || "sedan";
+      let width = 2.2, height = 0.72, length = 4.6;
+      if (type === "van" || type === "truck") { width = 2.5; height = 1.45; length = 5.4; }
+      if (type === "super" || type === "f1" || type === "rocket") { width = 2.35; height = 0.55; length = 4.9; }
+
+      const chassis = new THREE.Mesh(new THREE.BoxGeometry(width, height, length), paintMat);
+      chassis.position.y = 0.68; chassis.castShadow = true; chassis.receiveShadow = true;
+      car.add(chassis);
+
+      const grille = new THREE.Mesh(new THREE.BoxGeometry(width * 0.75, height * 0.45, 0.12), darkTrim);
+      grille.position.set(0, 0.58, length / 2 + 0.02);
+      car.add(grille);
+
+      if (isPolice) {
+        const doorStripe = new THREE.Mesh(new THREE.BoxGeometry(width + 0.04, height * 0.85, length * 0.45), whiteMat);
+        doorStripe.position.set(0, 0.68, 0); car.add(doorStripe);
+        const sirenRed = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.18, 0.25), new THREE.MeshBasicMaterial({ color: 0xff1e42 }));
+        sirenRed.position.set(-0.35, 1.62, 0.1);
+        const sirenBlue = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.18, 0.25), new THREE.MeshBasicMaterial({ color: 0x00a8ff }));
+        sirenBlue.position.set(0.35, 1.62, 0.1);
+        car.add(sirenRed, sirenBlue);
+      }
+
+      if (type !== "f1") {
+        const cabH = (type === "van" || type === "truck") ? 0.85 : 0.62;
+        const cabL = (type === "van") ? length * 0.78 : length * 0.48;
+        const cabin = new THREE.Mesh(new THREE.BoxGeometry(width * 0.84, cabH, cabL), glassMat);
+        cabin.position.set(0, 0.68 + height / 2 + cabH / 2 - 0.05, type === "van" ? 0.1 : -0.25);
+        car.add(cabin);
+
+        const roof = new THREE.Mesh(
+          new THREE.BoxGeometry(width * 0.82, 0.08, cabL * 0.92),
+          type === "van" ? whiteMat : paintMat
+        );
+        roof.position.set(0, 0.68 + height / 2 + cabH - 0.03, type === "van" ? 0.1 : -0.25);
+        car.add(roof);
+      }
+
+      if (type === "sport" || type === "super" || type === "f1") {
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(width * 0.95, 0.08, 0.35), darkTrim);
+        wing.position.set(0, 1.32, -length / 2 + 0.25);
+        const strutL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.35, 0.2), darkTrim);
+        strutL.position.set(-0.65, 1.12, -length / 2 + 0.25);
+        const strutR = strutL.clone(); strutR.position.x = 0.65;
+        car.add(wing, strutL, strutR);
+      }
+      if (type === "rocket") {
+        const thruster = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.48, 1.3, 14), darkTrim);
+        thruster.rotation.x = Math.PI / 2;
+        thruster.position.set(0, 1.15, -length / 2 - 0.2);
+        const coreGlow = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.1, 12), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+        coreGlow.rotation.x = Math.PI / 2; coreGlow.position.set(0, 1.15, -length / 2 - 0.86);
+        car.add(thruster, coreGlow);
+      }
+
+      const wheelSteering = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.03, 8, 16), darkTrim);
+      wheelSteering.position.set(-0.42, 1.05, 0.42);
+      wheelSteering.rotation.x = -0.45;
+      car.add(wheelSteering);
+
+      const driver = createRealisticHuman(isPolice ? 0x1e3a8a : 0xf97316, 0x0f172a);
+      driver.scale.setScalar(0.84);
+      driver.position.set(-0.42, 0.22, -0.05);
+      driver.userData.leftLeg.rotation.x = -1.35;
+      driver.userData.rightLeg.rotation.x = -1.35;
+      driver.userData.leftArm.rotation.x = -1.1;
+      driver.userData.rightArm.rotation.x = -1.1;
+      car.add(driver);
+
+      const hlMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe });
+      const tlMat = new THREE.MeshBasicMaterial({ color: 0xff1e42 });
+      const hlL = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.18, 0.08), hlMat);
+      hlL.position.set(-width * 0.34, 0.72, length / 2 + 0.01);
+      const hlR = hlL.clone(); hlR.position.x = width * 0.34;
+      const tlL = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.18, 0.08), tlMat);
+      tlL.position.set(-width * 0.34, 0.75, -length / 2 - 0.01);
+      const tlR = tlL.clone(); tlR.position.x = width * 0.34;
+      car.add(hlL, hlR, tlL, tlR);
+
+      const wheels = [];
+      const tireGeo = new THREE.CylinderGeometry(0.44, 0.44, 0.34, 18);
+      tireGeo.rotateZ(Math.PI / 2);
+      const tireMat = new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.85 });
+      const rimGeo = new THREE.CylinderGeometry(0.26, 0.26, 0.36, 10);
+      rimGeo.rotateZ(Math.PI / 2);
+      const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.9, roughness: 0.15 });
+
+      const wheelOffsets = [
+        [-width / 2 - 0.05, 0.44, length * 0.32],
+        [ width / 2 + 0.05, 0.44, length * 0.32],
+        [-width / 2 - 0.05, 0.44, -length * 0.32],
+        [ width / 2 + 0.05, 0.44, -length * 0.32]
+      ];
+      wheelOffsets.forEach(([wx, wy, wz]) => {
+        const wGroup = new THREE.Group();
+        wGroup.position.set(wx, wy, wz);
+        wGroup.add(new THREE.Mesh(tireGeo, tireMat), new THREE.Mesh(rimGeo, rimMat));
+        car.add(wGroup);
+        wheels.push(wGroup);
+      });
+
+      car.userData = { wheels, driver, wheelSteering, width, length };
+      return car;
+    }
+
+    const buildings = [];
+    const ramps = [];
+    const barrels = [];
+    const shops = [];
+
+    const bldgColors = [0x1e293b, 0x0f172a, 0x334155, 0x172554];
+    const neonColors = [0xff2a6d, 0x00f0ff, 0xfacc15, 0xa855f7, 0x34d399];
+
+    for (let x = -680; x <= 680; x += 200) {
+      for (let z = -680; z <= 680; z += 200) {
+        if (Math.abs(x) < 120 && Math.abs(z) < 120) continue;
+        const h = 35 + Math.abs(Math.sin(x * 0.13 + z * 0.07)) * 85;
+        const w = 58, d = 58;
+        const bMat = new THREE.MeshStandardMaterial({
+          color: bldgColors[Math.abs(x + z) % bldgColors.length],
+          roughness: 0.4, metalness: 0.5
+        });
+        const bldg = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), bMat);
+        bldg.position.set(x, h / 2, z);
+        bldg.castShadow = true; bldg.receiveShadow = true;
+        scene.add(bldg);
+        buildings.push({ x, z, hw: w / 2, hd: d / 2 });
+
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(w + 1, 1.2, d + 1), snowMat);
+        cap.position.set(x, h + 0.5, z); scene.add(cap);
+
+        const nCol = neonColors[Math.abs(x * 3 + z) % neonColors.length];
+        const sign = new THREE.Mesh(
+          new THREE.BoxGeometry(16, 4.5, 1.2),
+          new THREE.MeshBasicMaterial({ color: nCol })
+        );
+        sign.position.set(x + (x > 0 ? -32 : 32), 14 + (h % 18), z);
+        scene.add(sign);
+      }
+    }
+
+    const rampSpecs = [
+      { x: 0, z: -85, rotY: 0, w: 18, l: 26, h: 7.5 },
+      { x: 0, z: 95, rotY: Math.PI, w: 18, l: 26, h: 7.5 },
+      { x: -110, z: 0, rotY: Math.PI / 2, w: 18, l: 28, h: 8.5 },
+      { x: 200, z: -200, rotY: 0, w: 22, l: 32, h: 10.5 },
+      { x: -200, z: 200, rotY: Math.PI, w: 22, l: 32, h: 10.5 }
+    ];
+    rampSpecs.forEach(r => {
+      const rampGroup = new THREE.Group();
+      rampGroup.position.set(r.x, 0, r.z);
+      rampGroup.rotation.y = r.rotY;
+      const slopeAngle = Math.atan2(r.h, r.l);
+      const hyp = Math.hypot(r.h, r.l);
+      const deck = new THREE.Mesh(
+        new THREE.BoxGeometry(r.w, 0.8, hyp),
+        new THREE.MeshStandardMaterial({ color: 0x0284c7, metalness: 0.6, roughness: 0.3 })
+      );
+      deck.position.set(0, r.h / 2, 0);
+      deck.rotation.x = -slopeAngle;
+      deck.receiveShadow = true;
+      const neonEdge = new THREE.Mesh(new THREE.BoxGeometry(r.w + 0.4, 0.4, 0.6), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+      neonEdge.position.set(0, r.h, r.l / 2);
+      rampGroup.add(deck, neonEdge);
+      scene.add(rampGroup);
+      ramps.push(r);
+    });
+
+    const shopLocations = [
+      { x: 35, z: -30, name: "🏎️ 旺角戰車車庫 Garage", type: "garage", color: 0x38bdf8 },
+      { x: -35, z: -30, name: "💣 黑市軍火整蠱店 Fun Shop", type: "funshop", color: 0xf43f5e },
+      { x: 35, z: 35, name: "🧋 旺角大排檔 (回血+氮氣)", type: "cafe", color: 0x34d399 },
+      { x: -35, z: 35, name: "🎨 黑市洗底店 (消除通緝)", type: "bribe", color: 0xfacc15 }
+    ];
+    shopLocations.forEach(s => {
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(4.5, 6.2, 32),
+        new THREE.MeshBasicMaterial({ color: s.color, side: THREE.DoubleSide })
+      );
+      ring.rotation.x = -Math.PI / 2; ring.position.set(s.x, 0.15, s.z);
+      const pillar = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.4, 0.4, 9, 12),
+        new THREE.MeshBasicMaterial({ color: s.color, transparent: true, opacity: 0.55 })
+      );
+      pillar.position.set(s.x, 4.5, s.z);
+      scene.add(ring, pillar);
+      shops.push(s);
+    });
+
+    function spawnBarrels() {
+      barrels.forEach(b => scene.remove(b.mesh));
+      barrels.length = 0;
+      const bGeo = new THREE.CylinderGeometry(0.65, 0.65, 1.6, 12);
+      const bMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4, metalness: 0.4 });
+      for (let i = 0; i < 48; i++) {
+        const bx = (Math.random() - 0.5) * 900;
+        const bz = (Math.random() - 0.5) * 900;
+        if (Math.hypot(bx, bz) < 40) continue;
+        const m = new THREE.Mesh(bGeo, bMat);
+        m.position.set(bx, 0.8, bz); m.castShadow = true;
+        scene.add(m);
+        barrels.push({ mesh: m, x: bx, z: bz, active: true });
+      }
+    }
+    spawnBarrels();
+
+    const SNOW_COUNT = 2200;
+    const snowGeo = new THREE.BufferGeometry();
+    const snowPos = new Float32Array(SNOW_COUNT * 3);
+    for (let i = 0; i < SNOW_COUNT; i++) {
+      snowPos[i * 3] = (Math.random() - 0.5) * 420;
+      snowPos[i * 3 + 1] = Math.random() * 110;
+      snowPos[i * 3 + 2] = (Math.random() - 0.5) * 420;
+    }
+    snowGeo.setAttribute("position", new THREE.BufferAttribute(snowPos, 3));
+    const snowParticles = new THREE.Points(
+      snowGeo,
+      new THREE.PointsMaterial({ color: 0xffffff, size: 0.65, transparent: true, opacity: 0.85 })
+    );
+    scene.add(snowParticles);
+
+    let playerCarMesh = null;
+    const playerHumanMesh = createRealisticHuman(0xf97316, 0x0f172a);
+    playerHumanMesh.visible = false;
+    scene.add(playerHumanMesh);
+
+    const player = {
+      x: 0, y: 0, z: 0,
+      vx: 0, vy: 0, vz: 0,
+      rotY: 0, speed: 0,
+      nitro: 100, hp: 100, wanted: 0,
+      onFoot: false, crashed: false,
+      slowMoTimer: 0, crashCamTimer: 0,
+      crashOrigin: { x: 0, y: 0, z: 0 },
+      airTime: 0, empTimer: 0, turboBuff: 0
+    };
+
+    function equipCar(carId) {
+      if (playerCarMesh) scene.remove(playerCarMesh);
+      saveData.selectedCar = carId;
+      saveProgress();
+      const spec = CARS[carId];
+      playerCarMesh = createRealisticCar(spec, false);
+      playerCarMesh.position.set(player.x, player.y, player.z);
+      playerCarMesh.rotation.y = player.rotY;
+      scene.add(playerCarMesh);
+      document.getElementById("ui-car").textContent = `${spec.name} (${spec.mult}x 賠款)`;
+    }
+    equipCar(saveData.selectedCar);
+
+    const debrisList = [];
+    function spawnCrashExplosion(x, y, z, ejectDriver = true) {
+      playSound("crash");
+      const colors = [0xff2a6d, 0xfacc15, 0x38bdf8, 0x1e293b, 0xf97316];
+      for (let i = 0; i < 42; i++) {
+        const part = new THREE.Mesh(
+          new THREE.BoxGeometry(0.4 + Math.random() * 0.95, 0.25 + Math.random() * 0.55, 0.4 + Math.random() * 0.95),
+          new THREE.MeshStandardMaterial({ color: colors[i % colors.length], metalness: 0.65, roughness: 0.25 })
+        );
+        part.position.set(x, y + 1, z);
+        scene.add(part);
+        debrisList.push({
+          mesh: part,
+          vx: (Math.random() - 0.5) * 38, vy: 11 + Math.random() * 24, vz: (Math.random() - 0.5) * 38,
+          rx: (Math.random() - 0.5) * 14, rz: (Math.random() - 0.5) * 14,
+          life: 4.0
+        });
+      }
+      if (ejectDriver) {
+        const ragdoll = createRealisticHuman(0xf97316, 0x0f172a);
+        ragdoll.position.set(x, y + 1.8, z);
+        scene.add(ragdoll);
+        debrisList.push({
+          mesh: ragdoll,
+          vx: (Math.random() - 0.5) * 28, vy: 17 + Math.random() * 15, vz: (Math.random() - 0.5) * 28,
+          rx: 7, rz: 6, life: 4.0
+        });
+      }
+    }
+
+    const aiTraffic = [];
+    function initTraffic() {
+      for (let i = 0; i < 16; i++) {
+        const carIdx = i % 7;
+        const spec = CARS[carIdx];
+        const mesh = createRealisticCar(spec, false);
+        const alongNS = i % 2 === 0;
+        const lane = ((i % 5) - 2) * 200 + (alongNS ? 6 : -6);
+        const pos = (Math.random() - 0.5) * 900;
+        mesh.position.set(alongNS ? lane : pos, 0, alongNS ? pos : lane);
+        mesh.rotation.y = alongNS ? 0 : Math.PI / 2;
+        scene.add(mesh);
+        aiTraffic.push({ mesh, spec, carIdx, alongNS, dir: 1, speed: 22 + Math.random() * 16 });
+      }
+    }
+    initTraffic();
+
+    const policeUnits = [];
+    const projectiles = [];
+
+    function createTankMesh() {
+      const g = new THREE.Group();
+      const olive = new THREE.MeshStandardMaterial({ color: 0x1e3a2f, roughness: 0.5, metalness: 0.6 });
+      const hull = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.3, 5.4), olive);
+      hull.position.y = 0.85; hull.castShadow = true;
+      const turret = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.9, 2.6), olive);
+      turret.position.set(0, 1.85, -0.2);
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 3.6, 12), olive);
+      barrel.rotation.x = Math.PI / 2; barrel.position.set(0, 1.85, 2.2);
+      g.add(hull, turret, barrel);
+      return g;
+    }
+
+    function createJetMesh() {
+      const g = new THREE.Group();
+      const jetMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.85, roughness: 0.2 });
+      const body = new THREE.Mesh(new THREE.ConeGeometry(1.1, 7.5, 12), jetMat);
+      body.rotation.x = Math.PI / 2;
+      const wings = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.15, 2.4), jetMat);
+      wings.position.z = -0.6;
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.8, 1.4), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+      tail.position.set(0, 0.9, -2.6);
+      g.add(body, wings, tail);
+      return g;
+    }
+
+    function syncPoliceCount() {
+      const targetCount = player.wanted === 0 ? 0 : Math.min(7, player.wanted + 1);
+      while (policeUnits.length < targetCount) {
+        let unitType = "patrol";
+        if (player.wanted >= 5 && policeUnits.filter(u => u.type === "jet").length < 2) unitType = "jet";
+        else if (player.wanted >= 4 && policeUnits.filter(u => u.type === "tank").length < 2) unitType = "tank";
+        else if (player.wanted >= 3) unitType = "supercop";
+
+        let mesh;
+        if (unitType === "tank") mesh = createTankMesh();
+        else if (unitType === "jet") mesh = createJetMesh();
+        else if (unitType === "supercop") mesh = createRealisticCar({ ...CARS[6], bodyType: "super" }, true);
+        else mesh = createRealisticCar({ ...CARS[0], bodyType: "sedan" }, true);
+
+        const angle = Math.random() * Math.PI * 2;
+        const dist = unitType === "jet" ? 130 : 75;
+        mesh.position.set(player.x + Math.cos(angle) * dist, unitType === "jet" ? 32 : 0, player.z + Math.sin(angle) * dist);
+        scene.add(mesh);
+        policeUnits.push({ mesh, type: unitType, fireCooldown: 2 + Math.random() * 2 });
+      }
+      while (policeUnits.length > targetCount) {
+        const rem = policeUnits.pop();
+        scene.remove(rem.mesh);
+      }
+    }
+
+    const keys = {};
+    window.addEventListener("keydown", e => {
+      const k = e.key.toLowerCase();
+      keys[k] = true;
+      if (e.code === "Space") { e.preventDefault(); triggerSelfDestruct(); }
+      if (k === "r") respawnPlayer();
+      if (k === "f" || k === "e") interactNearbyOrToggleFoot();
+      if (k === "g") useGadget();
+    });
+    window.addEventListener("keyup", e => { keys[e.key.toLowerCase()] = false; });
+
+    document.querySelectorAll(".t-btn[data-key]").forEach(btn => {
+      const k = btn.dataset.key;
+      const setPress = (val) => {
+        keys["touch_" + k] = val;
+        btn.classList.toggle("pressed", val);
+      };
+      btn.addEventListener("touchstart", e => { e.preventDefault(); setPress(true); }, { passive: false });
+      btn.addEventListener("touchend", e => { e.preventDefault(); setPress(false); }, { passive: false });
+      btn.addEventListener("touchcancel", () => setPress(false));
+    });
+
+    function getInput() {
+      return {
+        up: keys["w"] || keys["arrowup"] || keys["touch_gas"],
+        down: keys["s"] || keys["arrowdown"] || keys["touch_brake"],
+        left: keys["a"] || keys["arrowleft"] || keys["touch_left"],
+        right: keys["d"] || keys["arrowright"] || keys["touch_right"],
+        nitro: keys["shift"] || keys["touch_nitro"]
+      };
+    }
+
+    let nearbyShop = null;
+    let nearbyAiCar = null;
+    let bountyTarget = 160;
+
+    function showBanner(title, html, duration = 3400) {
+      const b = document.getElementById("center-banner");
+      document.getElementById("banner-title").textContent = title;
+      document.getElementById("banner-breakdown").innerHTML = html;
+      b.classList.add("show");
+      clearTimeout(b._timer);
+      if (duration > 0) b._timer = setTimeout(() => b.classList.remove("show"), duration);
+    }
+
+    function addWanted(amount = 1) {
+      player.wanted = Math.min(5, player.wanted + amount);
+      updateHud();
+      syncPoliceCount();
+    }
+
+    function triggerCrashPayout(reason, impactSpeedKmh, bonusKills = 0) {
+      if (player.crashed) return;
+      player.crashed = true;
+      player.slowMoTimer = 2.6;
+      player.crashCamTimer = 3.2;
+      player.crashOrigin = { x: player.x, y: Math.max(0.5, player.y), z: player.z };
+
+      const spec = CARS[saveData.selectedCar];
+      const basePayout = Math.round((120 + impactSpeedKmh * 2.4 + player.airTime * 180 + bonusKills * 450) * spec.mult);
+      const wantedBonus = Math.round(basePayout * (player.wanted * 0.25));
+      let bountyBonus = 0;
+      if (impactSpeedKmh >= bountyTarget) {
+        bountyBonus = 2500;
+        bountyTarget = Math.min(310, bountyTarget + 25);
+        document.getElementById("ui-bounty").textContent = `以超過 ${bountyTarget} KM/H 炒車或撞爆警車！`;
+      }
+      let total = basePayout + wantedBonus + bountyBonus;
+      if (saveData.doubleCrashNext) { total *= 2; saveData.doubleCrashNext = false; }
+
+      saveData.cash += total;
+      saveProgress();
+      playSound("cash");
+
+      if (!player.onFoot && playerCarMesh) {
+        playerCarMesh.visible = false;
+        spawnCrashExplosion(player.x, player.y, player.z, true);
+      }
+
+      addWanted(1);
+      showBanner(
+        "💥 CRASH PAYOUT! 炒車發達！",
+        `車款倍率 (${spec.name}): <b>×${spec.mult}</b><br>` +
+        `基礎破壞理賠: <b>+$${basePayout.toLocaleString()}</b><br>` +
+        `通緝風險賞金 (★${player.wanted}): <b>+$${wantedBonus.toLocaleString()}</b>` +
+        (bountyBonus ? `<br><span style="color:#facc15;">🎯 懸賞任務達成: +$${bountyBonus.toLocaleString()}</span>` : "") +
+        `<div style="font-size:22px;color:#34d399;font-weight:900;margin-top:6px;">總入帳: +$${total.toLocaleString()}</div>` +
+        `<div style="font-size:12px;color:#94a3b8;margin-top:4px;">按 [R] 或「重生」繼續瘋狂賺錢</div>`,
+        4500
+      );
+      updateHud();
+    }
+
+    function triggerBusted() {
+      if (player.crashed) return;
+      player.crashed = true;
+      player.slowMoTimer = 2.0;
+      player.crashCamTimer = 2.2;
+      player.crashOrigin = { x: player.x, y: Math.max(0.5, player.y), z: player.z };
+      const fine = Math.min(saveData.cash, 300 * player.wanted);
+      saveData.cash = Math.max(0, saveData.cash - fine);
+      player.wanted = 0;
+      syncPoliceCount();
+      saveProgress();
+      showBanner(
+        "🚨 BUSTED! 被警察逮捕！",
+        `你未能趕喺被捕前主動炒車引爆！<br>保釋與罰款扣減: <b style="color:#f87171;">-$${fine.toLocaleString()}</b><br>通緝星級已重置，按 [R] 重新出發！`,
+        4200
+      );
+      updateHud();
+    }
+
+    function triggerSelfDestruct() {
+      if (player.crashed) return;
+      const spd = Math.max(95, Math.abs(player.speed) * 3.6);
+      let kills = 0;
+      for (let i = policeUnits.length - 1; i >= 0; i--) {
+        const u = policeUnits[i];
+        if (Math.hypot(u.mesh.position.x - player.x, u.mesh.position.z - player.z) < 26) {
+          spawnCrashExplosion(u.mesh.position.x, u.mesh.position.y, u.mesh.position.z, false);
+          scene.remove(u.mesh);
+          policeUnits.splice(i, 1);
+          kills++;
+        }
+      }
+      triggerCrashPayout("主動自爆", spd, kills);
+    }
+
+    function respawnPlayer() {
+      player.crashed = false;
+      player.slowMoTimer = 0;
+      player.crashCamTimer = 0;
+      player.hp = 100;
+      player.nitro = 100;
+      player.speed = 0;
+      player.vx = player.vy = player.vz = 0;
+      player.y = 0;
+      player.onFoot = false;
+      playerHumanMesh.visible = false;
+      if (playerCarMesh) {
+        playerCarMesh.visible = true;
+        playerCarMesh.position.set(player.x, 0, player.z);
+        playerCarMesh.rotation.set(0, player.rotY, 0);
+      }
+      document.getElementById("center-banner").classList.remove("show");
+      updateHud();
+    }
+
+    function toggleOnFoot() {
+      if (player.crashed) { respawnPlayer(); return; }
+      if (!player.onFoot) {
+        player.onFoot = true;
+        player.speed = 0;
+        playerHumanMesh.visible = true;
+        playerHumanMesh.position.set(player.x - 2.2, 0, player.z);
+        playerHumanMesh.rotation.y = player.rotY;
+        document.getElementById("btn-foot").textContent = "🏎️ 上返自己架車 [F]";
+      } else {
+        if (nearbyAiCar) { stealAiCar(nearbyAiCar); return; }
+        player.onFoot = false;
+        playerHumanMesh.visible = false;
+        if (playerCarMesh) { player.x = playerCarMesh.position.x; player.z = playerCarMesh.position.z; }
+        document.getElementById("btn-foot").textContent = "🚶 落車 / 搶AI車 [F]";
+      }
+    }
+
+    function stealAiCar(ai) {
+      playSound("siren");
+      equipCar(ai.carIdx);
+      player.x = ai.mesh.position.x; player.z = ai.mesh.position.z; player.rotY = ai.mesh.rotation.y;
+      player.onFoot = false; player.hp = 100; playerHumanMesh.visible = false;
+      playerCarMesh.position.set(player.x, 0, player.z); playerCarMesh.rotation.y = player.rotY;
+      ai.mesh.position.set((Math.random() - 0.5) * 800, 0, (Math.random() - 0.5) * 800);
+      addWanted(1);
+      showBanner("🔫 CARJACKED! 成功搶車！", `你搶走咗一架 <b>${ai.spec.name}</b>！<br>即刻開去撞爆佢賺取 <b>${ai.spec.mult}x</b> 賠款！`, 2600);
+      document.getElementById("btn-foot").textContent = "🚶 落車 / 搶AI車 [F]";
+    }
+
+    function interactNearbyOrToggleFoot() {
+      if (nearbyShop) interactNearbyShop();
+      else if (nearbyAiCar && player.onFoot) stealAiCar(nearbyAiCar);
+      else toggleOnFoot();
+    }
+
+    function interactNearbyShop() {
+      if (!nearbyShop) return;
+      if (nearbyShop.type === "garage") openModal("garage-modal");
+      else if (nearbyShop.type === "funshop") openModal("funshop-modal");
+      else if (nearbyShop.type === "cafe") buyFunItem("tea");
+      else if (nearbyShop.type === "bribe") buyFunItem("bribe");
+    }
+
+    function useGadget() {
+      if (!saveData.gadget || saveData.gadgetCharges <= 0) {
+        showBanner("⚠️ 冇道具裝備", "去地圖嘅「💣 黑市軍火整蠱店」買火箭炮、EMP 或彈跳器先！", 2000);
+        return;
+      }
+      saveData.gadgetCharges--;
+      saveProgress();
+      if (saveData.gadget === "jump") {
+        player.vy = 24;
+        showBanner("🦘 超級液壓彈跳！", "飛上高空瞄準警車陣砸落去！", 1600);
+      } else if (saveData.gadget === "emp") {
+        player.empTimer = 8.0;
+        showBanner("⚡ EMP 電磁脈衝引爆！", "周圍所有警車、坦克同戰機癱瘓 8 秒！", 2000);
+      } else if (saveData.gadget === "rocket") {
+        const dirX = Math.sin(player.rotY), dirZ = Math.cos(player.rotY);
+        const m = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+        m.position.set(player.x + dirX * 3, player.y + 1.4, player.z + dirZ * 3);
+        scene.add(m);
+        projectiles.push({ mesh: m, vx: dirX * 115, vy: 0, vz: dirZ * 115, fromPlayer: true, life: 2.5 });
+        playSound("crash");
+      }
+    }
+
+    function openModal(id) { renderGarage(); renderFunShop(); document.getElementById(id).classList.add("open"); }
+    function closeModals() { document.querySelectorAll(".modal-overlay").forEach(m => m.classList.remove("open")); }
+
+    function renderGarage() {
+      const list = document.getElementById("garage-list");
+      list.innerHTML = CARS.map(c => {
+        const owned = saveData.unlockedCars.includes(c.id);
+        const selected = saveData.selectedCar === c.id;
+        return `
+          <div class="item-card ${owned ? "owned" : ""} ${selected ? "selected" : ""}">
+            <div>
+              <span class="tag">炒車倍率 ×${c.mult}</span>
+              <h3 style="margin-top:6px;font-size:15px;">${c.name}</h3>
+              <p style="font-size:12px;color:#94a3b8;margin-top:4px;">極速: ${c.maxSpeed} KM/H ｜ 重量級: ${c.weight}</p>
+            </div>
+            <button class="btn-ui ${selected ? "" : owned ? "btn-gold" : "btn-purple"}"
+              onclick="selectOrBuyCar(${c.id})">
+              ${selected ? "✅ 駕駛中" : owned ? "切換駕駛" : `解鎖 $${c.price.toLocaleString()}`}
+            </button>
+          </div>
+        `;
+      }).join("");
+    }
+
+    window.selectOrBuyCar = function(id) {
+      const car = CARS[id];
+      if (saveData.unlockedCars.includes(id)) {
+        equipCar(id);
+        if (player.crashed) respawnPlayer();
+        renderGarage();
+        return;
+      }
+      if (saveData.cash >= car.price) {
+        saveData.cash -= car.price; saveData.unlockedCars.push(id);
+        equipCar(id); playSound("cash"); updateHud(); renderGarage();
+      } else {
+        alert("現金唔夠！快啲開去炒車賺錢或者去街上搶 AI 超跑！");
+      }
+    };
+
+    function renderFunShop() {
+      const list = document.getElementById("funshop-list");
+      list.innerHTML = FUN_ITEMS.map(item => `
+        <div class="item-card">
+          <div>
+            <h3 style="font-size:15px;color:#fef08a;">${item.name}</h3>
+            <p style="font-size:12px;color:#cbd5e1;margin-top:6px;line-height:1.4;">${item.desc}</p>
+          </div>
+          <button class="btn-ui btn-gold" onclick="buyFunItem('${item.id}')">
+            購買 $${item.price.toLocaleString()}
+          </button>
+        </div>
+      `).join("");
+    }
+
+    window.buyFunItem = function(id) {
+      const item = FUN_ITEMS.find(i => i.id === id);
+      if (!item) return;
+      if (saveData.cash < item.price) { alert("現金唔夠！去炒多幾次車先！"); return; }
+      saveData.cash -= item.price; playSound("cash");
+      if (id === "rocket") { saveData.gadget = "rocket"; saveData.gadgetCharges = 3; }
+      else if (id === "emp") { saveData.gadget = "emp"; saveData.gadgetCharges = 2; }
+      else if (id === "jump") { saveData.gadget = "jump"; saveData.gadgetCharges = 3; }
+      else if (id === "nuke") { saveData.doubleCrashNext = true; }
+      else if (id === "tea") { player.hp = 100; player.nitro = 100; player.turboBuff = 12; }
+      else if (id === "bribe") { player.wanted = 0; syncPoliceCount(); }
+      saveProgress(); updateHud(); closeModals();
+      showBanner("🛍️ 購買成功！", `已啟用：<b>${item.name}</b>`, 2200);
+    };
+
+    function updateHud() {
+      document.getElementById("ui-cash").textContent = "$" + saveData.cash.toLocaleString();
+      document.getElementById("ui-speed").textContent = Math.round(Math.abs(player.speed) * 3.6);
+      document.getElementById("ui-nitro").style.width = Math.max(0, player.nitro) + "%";
+      document.getElementById("ui-hp").style.width = Math.max(0, player.hp) + "%";
+      const starSpans = document.querySelectorAll("#ui-stars span");
+      starSpans.forEach((s, idx) => s.classList.toggle("active", idx < player.wanted));
+      const wantedLabels = [
+        "安全狀態 - 準備搞事", "★1 巡邏 AI 警車出動", "★★2 警車高速包抄",
+        "★★★3 AI 警用超跑追擊！", "★★★★4 重裝 AI 坦克開火！", "★★★★★5 終極戰機空襲大亂鬥！"
+      ];
+      document.getElementById("ui-wanted-desc").textContent = wantedLabels[player.wanted];
+    }
+
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      try {
+        let dt = Math.min(clock.getDelta(), 0.05);
+        if (player.slowMoTimer > 0) { player.slowMoTimer -= dt; dt *= 0.26; }
+        if (player.crashCamTimer > 0) player.crashCamTimer -= dt;
+        if (player.empTimer > 0) player.empTimer -= dt;
+        if (player.turboBuff > 0) player.turboBuff -= dt;
+
+        const sArr = snowParticles.geometry.attributes.position.array;
+        for (let i = 0; i < SNOW_COUNT; i++) {
+          sArr[i * 3 + 1] -= 14 * dt;
+          sArr[i * 3] += Math.sin(clock.elapsedTime + i) * 2.5 * dt;
+          if (sArr[i * 3 + 1] < 0) {
+            sArr[i * 3 + 1] = 105;
+            sArr[i * 3] = player.x + (Math.random() - 0.5) * 360;
+            sArr[i * 3 + 2] = player.z + (Math.random() - 0.5) * 360;
+          }
+        }
+        snowParticles.geometry.attributes.position.needsUpdate = true;
+
+        for (let i = debrisList.length - 1; i >= 0; i--) {
+          const d = debrisList[i];
+          d.vy -= 36 * dt;
+          d.mesh.position.x += d.vx * dt; d.mesh.position.y += d.vy * dt; d.mesh.position.z += d.vz * dt;
+          d.mesh.rotation.x += d.rx * dt; d.mesh.rotation.z += d.rz * dt;
+          if (d.mesh.position.y < 0.3) { d.mesh.position.y = 0.3; d.vy *= -0.45; d.vx *= 0.7; d.vz *= 0.7; }
+          d.life -= dt;
+          if (d.life <= 0) { scene.remove(d.mesh); debrisList.splice(i, 1); }
+        }
+
+        const inp = getInput();
+        const spec = CARS[saveData.selectedCar];
+
+        if (!player.crashed) {
+          if (player.onFoot) {
+            const runSpeed = 18;
+            let move = 0;
+            if (inp.up) move = 1;
+            if (inp.down) move = -0.6;
+            if (inp.left) player.rotY += 3.2 * dt;
+            if (inp.right) player.rotY -= 3.2 * dt;
+
+            player.x += Math.sin(player.rotY) * move * runSpeed * dt;
+            player.z += Math.cos(player.rotY) * move * runSpeed * dt;
+            playerHumanMesh.position.set(player.x, 0, player.z);
+            playerHumanMesh.rotation.y = player.rotY;
+
+            const swing = move !== 0 ? Math.sin(clock.elapsedTime * 14) * 0.75 : 0;
+            playerHumanMesh.userData.leftLeg.rotation.x = swing;
+            playerHumanMesh.userData.rightLeg.rotation.x = -swing;
+            playerHumanMesh.userData.leftArm.rotation.x = -swing;
+            playerHumanMesh.userData.rightArm.rotation.x = swing;
+          } else {
+            const maxSpd = (spec.maxSpeed / 3.6) * (player.turboBuff > 0 ? 1.25 : 1.0);
+            let accel = spec.accel;
+            if (inp.nitro && player.nitro > 0) {
+              accel *= 1.85;
+              player.nitro = Math.max(0, player.nitro - 28 * dt);
+            } else {
+              player.nitro = Math.min(100, player.nitro + 12 * dt);
+            }
+
+            if (inp.up) player.speed = Math.min(maxSpd * (inp.nitro ? 1.25 : 1), player.speed + accel * dt);
+            else if (inp.down) player.speed = Math.max(-maxSpd * 0.45, player.speed - accel * 1.3 * dt);
+            else player.speed *= Math.pow(0.35, dt);
+
+            const steerFactor = Math.min(1, Math.abs(player.speed) / 8) * (player.speed >= 0 ? 1 : -1);
+            if (inp.left) player.rotY += 2.35 * steerFactor * dt;
+            if (inp.right) player.rotY -= 2.35 * steerFactor * dt;
+
+            player.vx = Math.sin(player.rotY) * player.speed;
+            player.vz = Math.cos(player.rotY) * player.speed;
+            player.x += player.vx * dt;
+            player.z += player.vz * dt;
+
+            let groundHeight = 0;
+            for (const r of ramps) {
+              const dx = player.x - r.x, dz = player.z - r.z;
+              if (Math.abs(dx) < r.w * 0.6 && Math.abs(dz) < r.l * 0.6) {
+                groundHeight = Math.max(groundHeight, r.h * 0.75);
+                if (Math.abs(player.speed) > 16 && player.y <= groundHeight + 1.2) {
+                  player.vy = Math.min(26, Math.abs(player.speed) * 0.42);
+                }
+              }
+            }
+
+            if (player.y > groundHeight || player.vy > 0) {
+              player.y += player.vy * dt;
+              player.vy -= 28 * dt;
+              player.airTime += dt;
+              if (player.y <= groundHeight) {
+                const impactVy = Math.abs(player.vy);
+                player.y = groundHeight; player.vy = 0;
+                if (impactVy > 22 && Math.abs(player.speed) * 3.6 > 110) {
+                  triggerCrashPayout("高空重摔解體", Math.abs(player.speed) * 3.6, 0);
+                }
+                player.airTime = 0;
+              }
+            } else {
+              player.airTime = 0;
+            }
+
+            for (const b of buildings) {
+              if (Math.abs(player.x - b.x) < b.hw + 1.4 && Math.abs(player.z - b.z) < b.hd + 1.4) {
+                const spdKmh = Math.abs(player.speed) * 3.6;
+                if (spdKmh > 65) triggerCrashPayout("猛撞大廈", spdKmh, 0);
+                else { player.x -= player.vx * dt * 1.5; player.z -= player.vz * dt * 1.5; player.speed *= -0.3; }
+                break;
+              }
+            }
+
+            for (const bar of barrels) {
+              if (!bar.active) continue;
+              if (Math.hypot(player.x - bar.x, player.z - bar.z) < 3.2) {
+                bar.active = false; bar.mesh.visible = false;
+                spawnCrashExplosion(bar.x, 0.5, bar.z, false);
+                triggerCrashPayout("引爆紅色炸藥桶", Math.max(120, Math.abs(player.speed) * 3.6), 1);
+                break;
+              }
+            }
+
+            if (playerCarMesh) {
+              playerCarMesh.position.set(player.x, player.y, player.z);
+              playerCarMesh.rotation.set(
+                player.y > 0.2 ? -player.vy * 0.015 : 0,
+                player.rotY,
+                (inp.left ? 0.06 : 0) - (inp.right ? 0.06 : 0)
+              );
+              playerCarMesh.userData.wheels.forEach(w => { w.rotation.x += player.speed * dt * 2.2; });
+            }
+          }
+        }
+
+        const bound = MAP_SIZE * 0.46;
+        player.x = Math.max(-bound, Math.min(bound, player.x));
+        player.z = Math.max(-bound, Math.min(bound, player.z));
+
+        nearbyAiCar = null;
+        for (const ai of aiTraffic) {
+          const moveStep = ai.speed * dt * (player.empTimer > 0 ? 0.1 : 1);
+          if (ai.alongNS) {
+            ai.mesh.position.z += moveStep * ai.dir;
+            if (Math.abs(ai.mesh.position.z) > 700) ai.dir *= -1;
+          } else {
+            ai.mesh.position.x += moveStep * ai.dir;
+            if (Math.abs(ai.mesh.position.x) > 700) ai.dir *= -1;
+          }
+          ai.mesh.userData.wheels.forEach(w => { w.rotation.x += moveStep * 2.0; });
+          const distToPlayer = Math.hypot(ai.mesh.position.x - player.x, ai.mesh.position.z - player.z);
+          if (distToPlayer < 7.5 && player.onFoot) nearbyAiCar = ai;
+          if (!player.crashed && !player.onFoot && distToPlayer < 3.4) {
+            const spdKmh = Math.abs(player.speed) * 3.6;
+            if (spdKmh > 95) {
+              spawnCrashExplosion(ai.mesh.position.x, 0.5, ai.mesh.position.z, false);
+              ai.mesh.position.set((Math.random() - 0.5) * 800, 0, (Math.random() - 0.5) * 800);
+              triggerCrashPayout("連環撞車", spdKmh, 1);
+            } else {
+              player.speed *= 0.65;
+            }
+          }
+        }
+
+        if (player.empTimer <= 0) {
+          for (let i = policeUnits.length - 1; i >= 0; i--) {
+            const u = policeUnits[i];
+            const dx = player.x - u.mesh.position.x;
+            const dz = player.z - u.mesh.position.z;
+            const dist = Math.hypot(dx, dz);
+            const angle = Math.atan2(dx, dz);
+
+            if (u.type === "jet") {
+              u.mesh.position.y = 28 + Math.sin(clock.elapsedTime * 2 + i) * 5;
+              u.mesh.rotation.y = angle + Math.PI * 0.35;
+              u.mesh.position.x += Math.sin(u.mesh.rotation.y) * 58 * dt;
+              u.mesh.position.z += Math.cos(u.mesh.rotation.y) * 58 * dt;
+              if (dist > 180) {
+                u.mesh.position.x = player.x - Math.sin(angle) * 95;
+                u.mesh.position.z = player.z - Math.cos(angle) * 95;
+              }
+            } else {
+              const chaseSpd = u.type === "supercop" ? 42 : u.type === "tank" ? 22 : 34;
+              u.mesh.rotation.y = angle;
+              if (dist > 10) {
+                u.mesh.position.x += Math.sin(angle) * chaseSpd * dt;
+                u.mesh.position.z += Math.cos(angle) * chaseSpd * dt;
+              }
+              if (u.mesh.userData && u.mesh.userData.wheels) {
+                u.mesh.userData.wheels.forEach(w => { w.rotation.x += chaseSpd * dt * 2.2; });
+              }
+            }
+
+            if (!player.crashed && (u.type === "tank" || u.type === "jet")) {
+              u.fireCooldown -= dt;
+              if (u.fireCooldown <= 0 && dist < 130) {
+                u.fireCooldown = u.type === "tank" ? 2.6 : 3.2;
+                const shell = new THREE.Mesh(
+                  new THREE.SphereGeometry(0.65, 8, 8),
+                  new THREE.MeshBasicMaterial({ color: 0xff2a6d })
+                );
+                shell.position.copy(u.mesh.position);
+                scene.add(shell);
+                const spd = 65;
+                projectiles.push({
+                  mesh: shell,
+                  vx: (dx / Math.max(1, dist)) * spd,
+                  vy: ((player.y + 1 - u.mesh.position.y) / Math.max(1, dist)) * spd,
+                  vz: (dz / Math.max(1, dist)) * spd,
+                  fromPlayer: false, life: 3.0
+                });
+              }
+            }
+
+            if (!player.crashed && dist < 4.2 && u.type !== "jet") {
+              const spdKmh = Math.abs(player.speed) * 3.6;
+              if (spdKmh > 85) {
+                spawnCrashExplosion(u.mesh.position.x, 0.5, u.mesh.position.z, false);
+                scene.remove(u.mesh); policeUnits.splice(i, 1);
+                triggerCrashPayout("撞爆警車／戰車", spdKmh, 2);
+                break;
+              } else {
+                player.hp -= 26 * dt;
+                if (player.hp <= 0) { triggerBusted(); break; }
+              }
+            }
+          }
+        }
+
+        for (let i = projectiles.length - 1; i >= 0; i--) {
+          const p = projectiles[i];
+          p.mesh.position.x += p.vx * dt; p.mesh.position.y += p.vy * dt; p.mesh.position.z += p.vz * dt;
+          p.life -= dt;
+          let hit = false;
+          if (p.fromPlayer) {
+            for (let j = policeUnits.length - 1; j >= 0; j--) {
+              const u = policeUnits[j];
+              if (p.mesh.position.distanceTo(u.mesh.position) < 6.5) {
+                spawnCrashExplosion(u.mesh.position.x, u.mesh.position.y, u.mesh.position.z, false);
+                scene.remove(u.mesh); policeUnits.splice(j, 1);
+                saveData.cash += 1200 * CARS[saveData.selectedCar].mult; saveProgress(); updateHud();
+                hit = true; break;
+              }
+            }
+          } else if (!player.crashed) {
+            if (Math.hypot(p.mesh.position.x - player.x, p.mesh.position.z - player.z) < 4.2 && Math.abs(p.mesh.position.y - player.y) < 4) {
+              player.hp -= 38;
+              spawnCrashExplosion(player.x, player.y, player.z, false);
+              hit = true;
+              if (player.hp <= 0) triggerCrashPayout("被炮火擊中解體", Math.max(110, Math.abs(player.speed) * 3.6), 0);
+            }
+          }
+          if (hit || p.life <= 0) { scene.remove(p.mesh); projectiles.splice(i, 1); }
+        }
+
+        nearbyShop = null;
+        for (const s of shops) {
+          if (Math.hypot(player.x - s.x, player.z - s.z) < 8.5) { nearbyShop = s; break; }
+        }
+        const promptEl = document.getElementById("shop-prompt");
+        if (nearbyShop) {
+          promptEl.style.display = "block";
+          promptEl.textContent = `${nearbyShop.name} — 點擊或按 [E]`;
+        } else if (nearbyAiCar && player.onFoot) {
+          promptEl.style.display = "block";
+          promptEl.textContent = `🔫 搶走 ${nearbyAiCar.spec.name} — 點擊或按 [F]`;
+        } else {
+          promptEl.style.display = "none";
+        }
+
+        if (player.crashCamTimer > 0) {
+          const t = clock.elapsedTime * 2.2;
+          const shake = Math.sin(clock.elapsedTime * 55) * (player.crashCamTimer * 0.45);
+          const radius = 9.5 + (3.2 - player.crashCamTimer) * 2.5;
+          camera.position.set(
+            player.crashOrigin.x + Math.cos(t) * radius + shake,
+            player.crashOrigin.y + 3.4 + Math.sin(t * 0.7) * 1.4,
+            player.crashOrigin.z + Math.sin(t) * radius + shake
+          );
+          camera.lookAt(player.crashOrigin.x, player.crashOrigin.y + 1.2, player.crashOrigin.z);
+        } else {
+          const camDist = player.onFoot ? 8.5 : 11.5;
+          const camHeight = player.onFoot ? 4.5 : 5.2;
+          const targetX = player.x - Math.sin(player.rotY) * camDist;
+          const targetZ = player.z - Math.cos(player.rotY) * camDist;
+          const targetY = player.y + camHeight;
+          camera.position.lerp(new THREE.Vector3(targetX, targetY, targetZ), 0.14);
+          camera.lookAt(player.x + Math.sin(player.rotY) * 4, player.y + 1.6, player.z + Math.cos(player.rotY) * 4);
+        }
+
+        updateHud();
+      } catch (err) {
+        console.error("Game loop error:", err);
+      }
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    updateHud();
+    animate();
+  </script>
+</body>
+</html>
